@@ -1,0 +1,62 @@
+"""Registro de KEK por cliente. El almacenamiento es intercambiable (archivo ahora; KMS en F12)."""
+from __future__ import annotations
+
+import json
+import threading
+from pathlib import Path
+
+from kmssuite.common.config import env
+from kmssuite.common.drbg import HmacDrbg, get_drbg
+from kmssuite.common.fsutil import atomic_write
+from kmssuite.prov.proto import CLIENT_ID_RE
+
+
+class FileStorage:
+    def __init__(self, path: str | Path):
+        self.path = Path(path)
+        self.path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+
+    def read(self) -> bytes | None:
+        return self.path.read_bytes() if self.path.exists() else None
+
+    def write(self, data: bytes) -> None:
+        atomic_write(self.path, data)
+
+
+class Registry:
+    def __init__(self, storage, drbg: HmacDrbg | None = None):
+        self.storage = storage
+        self.drbg = drbg or get_drbg()
+        self._lock = threading.Lock()
+
+    def _load(self) -> dict:
+        raw = self.storage.read()
+        return json.loads(raw) if raw else {}
+
+    def register(self, client_id: str) -> bytes:
+        if not CLIENT_ID_RE.match(client_id):
+            raise ValueError("client_id inválido")
+        with self._lock:
+            data = self._load()
+            if client_id in data:
+                raise ValueError("el cliente ya está registrado")
+            kek = self.drbg.generate(32)
+            data[client_id] = {"kek": kek.hex()}
+            self.storage.write(json.dumps(data).encode())
+            return kek
+
+    def get(self, client_id: str) -> bytes | None:
+        with self._lock:
+            entry = self._load().get(client_id)
+        return bytes.fromhex(entry["kek"]) if entry else None
+
+    def list_ids(self) -> list[str]:
+        with self._lock:
+            return sorted(self._load())
+
+
+def storage_from_env():
+    backend = env("REGISTRY_BACKEND", "file")
+    if backend == "file":
+        return FileStorage(Path(env("PROV_DATA_DIR", required=True)) / "registry.json")
+    raise NotImplementedError(f"REGISTRY_BACKEND={backend} se implementa en F12")
