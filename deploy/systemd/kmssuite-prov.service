@@ -1,0 +1,21 @@
+[Unit]
+Description=kmssuite servicio de provision de claves
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=kmssuite
+Group=kmssuite
+EnvironmentFile=/etc/kmssuite/prov.env
+WorkingDirectory=@REMOTE_DIR@
+ExecStart=@REMOTE_DIR@/.venv/bin/python -m kmssuite.prov.server
+Restart=on-failure
+RestartSec=2
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/kmssuite
+
+[Install]
+WantedBy=multi-user.target
