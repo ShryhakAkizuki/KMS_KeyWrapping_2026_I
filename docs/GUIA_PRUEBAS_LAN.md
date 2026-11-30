@@ -1,58 +1,161 @@
-# Guía de pruebas en una LAN: Lubuntu y dos equipos Windows
+# Demo del proyecto en tres equipos Linux
 
-Esta guía ejecuta el proyecto sin systemd ni SSH. La automatización de
-`deploy/` está diseñada para Debian/Ubuntu en los tres hosts; no aprovisiona
-Windows. Los servicios Python sí pueden ejecutarse manualmente en Windows.
+Guía para presentar la demo en tres portátiles con distintas distribuciones
+Linux, conectados por switch con IP estática o mediante una VPN. La aplicación
+se ejecuta con Python; la ruta manual de esta guía no necesita `systemd`,
+`apt` ni un usuario `deploy`.
 
-## 1. Distribución de funciones
+El proyecto requiere Python 3.10+ y `cryptography>=42`. No se ha certificado
+en todas las distribuciones: antes de la presentación, instala las
+dependencias y verifica la suite en cada portátil. Los scripts de
+aprovisionamiento de `deploy/` sí son específicos de `apt` y `systemd`.
 
-Asigna IPs fijas o reservas DHCP y anota los valores:
+## 1. Asignar los roles y conectar la red
 
-| Equipo | Función | Puertos TCP |
+| Equipo | Rol | Puerto TCP |
 |---|---|---|
-| Windows 1 (`M1`) | Mini-KMS | 9001 |
-| Windows 2 (`M2`) | Provisión y AP de handshake | 9002 y 9003 |
-| Lubuntu (`M3`) | Cliente, pruebas, proxy de alteración y benchmark | conexión saliente a los anteriores |
+| M1 (`kms-vm`) | Mini-KMS | 9001 |
+| M2 (`prov-vm`) | Provisión y AP simulado | 9002 y 9003 |
+| M3 (`client-vm`) | Cliente, pruebas, proxy y controlador del benchmark | Conexiones a M1 y M2 |
 
-Usa las direcciones IP de la LAN, no `127.0.0.1`, entre equipos. En los
-comandos siguientes sustituye `IP_M1`, `IP_M2` e `IP_M3` por las direcciones
-reales. Los servicios escuchan en `0.0.0.0` por defecto.
+El usuario de Linux puede ser distinto en cada portátil. Para la demo manual no
+se requiere crear `deploy`.
 
-El protocolo de laboratorio no usa TLS: realiza las pruebas solo en una LAN
-confiable, no expongas los puertos a Internet y utiliza datos, token y
-passphrase desechables.
+### Opción A: switch e IPs estáticas
 
-## 2. Preparar Python y el código en cada equipo
+Si el switch no tiene DHCP, configura IPv4 manual en la interfaz de red de
+cada equipo (por ejemplo, en la configuración de NetworkManager):
 
-El proyecto requiere Python 3.10 o posterior. Copia/clona el mismo checkout
-del proyecto a los tres equipos. Incluye `pyproject.toml`, `src/` y `tests/`;
-no copies un entorno `.venv` de un equipo a otro.
+| Equipo | Dirección de ejemplo | Máscara/prefijo |
+|---|---|---|
+| M1 | `192.168.50.11` | `/24` |
+| M2 | `192.168.50.12` | `/24` |
+| M3 | `192.168.50.13` | `/24` |
 
-### Windows 1 y Windows 2
+No configures gateway en una red aislada sin router. Si el switch conecta a un
+router, usa sus direcciones y gateway. Evita asignar una IP que ya use otro
+dispositivo.
 
-Instala Python 3.10+ (incluye el launcher `py`) y abre PowerShell en la carpeta
-del proyecto:
+### Opción B: VPN (por ejemplo, Hamachi)
 
-```powershell
-py -3 --version
-py -3 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install --upgrade pip
-.\.venv\Scripts\python.exe -m pip install -e ".[dev]"
-.\.venv\Scripts\python.exe -m pytest
+Conecta los tres portátiles a la misma red VPN y utiliza las **IPs asignadas
+por la VPN**, no las IPs de Wi-Fi o Ethernet. La VPN debe permitir comunicación
+entre miembros y el firewall local debe permitir los puertos de la demo.
+
+En cada equipo, identifica la IP correcta y verifica la conectividad:
+
+```bash
+ip -4 addr show
+ping -c 3 IP_M1
+ping -c 3 IP_M2
+ping -c 3 IP_M3
 ```
 
-### Lubuntu
+Reemplaza `IP_M1`, `IP_M2` e `IP_M3` por las IPs de la interfaz compartida. Si
+se usará el benchmark, configura nombres de host distintos y compruébalos con
+`hostname`; los CSV se nombran con el hostname.
 
-Comprueba primero la versión. Si falta `venv` o `pip`, instala los paquetes del
-sistema:
+## 2. Instalar Python, SSH y herramientas
+
+Instala los paquetes equivalentes de la distribución. Elige el bloque
+correspondiente y ejecútalo en los tres portátiles; Python debe ser 3.10 o
+posterior:
+
+**Debian/Ubuntu y derivados**
+
+```bash
+sudo apt update
+sudo apt install -y python3 python3-venv python3-pip openssh-client openssh-server git make rsync tcpdump
+```
+
+**Fedora**
+
+```bash
+sudo dnf install -y python3 python3-pip openssh-clients openssh-server git make rsync tcpdump
+```
+
+**Arch Linux**
+
+```bash
+sudo pacman -Syu --needed python python-pip openssh git make rsync tcpdump
+```
+
+**openSUSE**
+
+```bash
+sudo zypper refresh
+sudo zypper install -y python3 python3-pip openssh git make rsync tcpdump
+```
+
+Comprueba en cada equipo:
 
 ```bash
 python3 --version
-sudo apt update
-sudo apt install -y python3 python3-venv python3-pip
 ```
 
-La versión debe ser 3.10 o posterior. Desde la carpeta del proyecto:
+Si Python es anterior a 3.10, instala una versión compatible desde los
+repositorios de la distribución o su método recomendado antes de continuar.
+`pip install` puede necesitar herramientas de compilación si la distribución
+no ofrece una rueda compatible de `cryptography`.
+
+### Habilitar SSH (necesario para copiar la KEK o controlar equipos remotamente)
+
+En Debian/Ubuntu, el servicio suele llamarse `ssh`:
+
+```bash
+sudo systemctl enable --now ssh
+sudo systemctl is-active ssh
+```
+
+En Fedora, Arch y openSUSE suele llamarse `sshd`:
+
+```bash
+sudo systemctl enable --now sshd
+sudo systemctl is-active sshd
+```
+
+Si la distribución no usa systemd, inicia `sshd` con su gestor de servicios.
+SSH no es necesario para ejecutar los tres servicios manualmente, pero sí para
+usar `scp` o los scripts de despliegue. En la primera conexión SSH, verifica la
+huella del host antes de aceptarla.
+
+## 3. Permitir tráfico en el firewall
+
+Permite únicamente el tráfico desde M3 a los puertos requeridos. Usa la IP de
+M3 en la LAN o VPN elegida.
+
+**Con UFW**, ejecuta en M1:
+
+```bash
+sudo ufw allow from IP_M3 to any port 9001 proto tcp
+```
+
+En M2:
+
+```bash
+sudo ufw allow from IP_M3 to any port 9002 proto tcp
+sudo ufw allow from IP_M3 to any port 9003 proto tcp
+```
+
+Si M3 se conecta por SSH a M1/M2, permite TCP 22 desde M3 en esos equipos. Si
+M2 transferirá la KEK por SCP a M3, permite TCP 22 desde M2 en M3:
+
+```bash
+# En M1 y M2, si M3 los controla por SSH
+sudo ufw allow from IP_M3 to any port 22 proto tcp
+
+# En M3, si la KEK se transfiere desde M2 por SCP
+sudo ufw allow from IP_M2 to any port 22 proto tcp
+```
+
+Si el firewall es `firewalld`, crea reglas equivalentes restringidas a la IP
+origen correspondiente. Consulta las zonas con `sudo firewall-cmd
+--get-active-zones`.
+
+## 4. Copiar el mismo proyecto e instalar dependencias
+
+Copia o clona **la misma versión** del repositorio en los tres equipos. No
+copies `.venv` de un portátil a otro. En cada uno, desde la raíz del proyecto:
 
 ```bash
 python3 -m venv .venv
@@ -61,110 +164,91 @@ python3 -m venv .venv
 .venv/bin/python -m pytest
 ```
 
-Repite `python -m pytest` con el intérprete de cada equipo si quieres comprobar
-su instalación. El entorno de Windows usa
-`.venv\Scripts\python.exe`; el de Lubuntu, `.venv/bin/python`.
+La suite debe pasar en cada distribución. Esto instala las dependencias Python
+del proyecto (`cryptography`) y pytest para las pruebas. Mantén cada entorno
+virtual local al portátil.
 
-## 3. Abrir el firewall de Windows
-
-En Windows 1 y Windows 2, abre PowerShell como administrador. Confirma que la
-red está marcada como **Privada** y permite los puertos solo desde la IP de
-Lubuntu:
-
-```powershell
-$ipM3 = "IP_M3"
-# Ejecutar en Windows 1:
-New-NetFirewallRule -DisplayName "kmssuite KMS LAN" -Direction Inbound -Action Allow -Protocol TCP -LocalPort 9001 -RemoteAddress $ipM3 -Profile Private
-
-# Ejecutar en Windows 2:
-New-NetFirewallRule -DisplayName "kmssuite PROV LAN" -Direction Inbound -Action Allow -Protocol TCP -LocalPort 9002 -RemoteAddress $ipM3 -Profile Private
-New-NetFirewallRule -DisplayName "kmssuite WPA LAN" -Direction Inbound -Action Allow -Protocol TCP -LocalPort 9003 -RemoteAddress $ipM3 -Profile Private
-```
-
-Si se usa otro firewall, crea reglas equivalentes limitadas al origen M3. No
-abras 9102 en los servidores: el proxy se ejecuta en Lubuntu para esta prueba.
-
-## 4. Iniciar Mini-KMS en Windows 1
-
-Genera un token de laboratorio en PowerShell:
-
-```powershell
-py -3 -c "import secrets; print(secrets.token_hex(24))"
-```
-
-Guarda el resultado para utilizar el mismo valor en M1 y M3. En una terminal
-PowerShell de Windows 1, desde la raíz del proyecto:
-
-```powershell
-$env:KMS_DATA_DIR = "$env:LOCALAPPDATA\kmssuite\kms"
-$env:KMS_TOKEN = "PEGA_AQUI_EL_TOKEN_GENERADO"
-$env:KMS_BIND = "0.0.0.0"
-$env:KMS_PORT = "9001"
-.\.venv\Scripts\python.exe -m kmssuite.kms.server
-```
-
-Deja esa terminal abierta. Para detener el servicio, usa `Ctrl+C`.
-
-## 5. Registrar cliente e iniciar servicios en Windows 2
-
-En una terminal PowerShell de Windows 2, registra el cliente `c1`. El registro
-queda cifrado en reposo en el directorio local del servicio:
-
-```powershell
-$env:PROV_DATA_DIR = "$env:LOCALAPPDATA\kmssuite\prov"
-$env:REGISTRY_BACKEND = "envelope"
-$env:PRF_NAME = "hmac-sha256"
-.\.venv\Scripts\python.exe -m kmssuite.prov.registry_cli register c1 --out "$env:USERPROFILE\c1.kek"
-```
-
-Transfiere `c1.kek` a Lubuntu **por un canal seguro y fuera de banda** (por
-ejemplo, un medio extraíble protegido). No la envíes por los servicios de esta
-demo ni la subas al repositorio. Después de verificar la copia en Lubuntu,
-elimina el archivo temporal de Windows 2.
-
-Inicia Provisión en esa misma terminal, manteniendo las variables anteriores:
-
-```powershell
-$env:PROV_PORT = "9002"
-$env:PROV_BIND = "0.0.0.0"
-.\.venv\Scripts\python.exe -m kmssuite.prov.server
-```
-
-En otra terminal PowerShell de Windows 2, configura e inicia el AP. Usa la
-misma passphrase y SSID que se configurarán en Lubuntu:
-
-```powershell
-$env:WPA_PASSPHRASE = "frase-lab-temporal-123"
-$env:WPA_SSID = "KmsLab"
-$env:WPA_PORT = "9003"
-$env:WPA_BIND = "0.0.0.0"
-$env:WPA_PRF = "hmac-sha1"
-.\.venv\Scripts\python.exe -m kmssuite.wpa.ap
-```
-
-Deja abiertas las dos terminales de servicio. Las variables `$env:` solo
-pertenecen a la terminal donde se asignaron.
-
-## 6. Configurar y probar desde Lubuntu (M3)
-
-En Lubuntu, copia la KEK recibida a un archivo local con permisos restringidos:
+Genera un token de laboratorio en M3 y guárdalo para usar el mismo valor en M1:
 
 ```bash
-mkdir -p "$HOME/kmssuite-keys"
-chmod 700 "$HOME/kmssuite-keys"
-# Copia c1.kek a $HOME/kmssuite-keys/c1.kek por el canal seguro acordado.
-chmod 600 "$HOME/kmssuite-keys/c1.kek"
+python3 -c 'import secrets; print(secrets.token_hex(24))'
 ```
 
-En una terminal de Lubuntu, configura las direcciones y los mismos valores
-compartidos:
+Elige también una passphrase de prueba de 8 a 63 caracteres y un SSID, por
+ejemplo `KmsLab`. No uses secretos reales. Si los puertos cruzan una VPN o LAN
+no confiable, recuerda que el protocolo de esta demo no añade TLS.
+
+## 5. Iniciar Mini-KMS en M1
+
+Abre una terminal en M1, desde la raíz del repositorio. Sustituye `IP_M1` por
+la IP real de M1 y pega el token generado. Mantén esta terminal abierta:
 
 ```bash
-export KMS_HOST="IP_M1" KMS_PORT=9001
-export KMS_TOKEN="PEGA_AQUI_EL_MISMO_TOKEN"
-export PROV_HOST="IP_M2" PROV_PORT=9002
-export WPA_HOST="IP_M2" WPA_PORT=9003
-export WPA_PASSPHRASE="frase-lab-temporal-123" WPA_SSID="KmsLab"
+export KMS_DATA_DIR="$HOME/kmssuite-data/kms"
+export KMS_BIND=0.0.0.0
+export KMS_PORT=9001
+export KMS_TOKEN="TOKEN_DE_LABORATORIO"
+export PRF_NAME=hmac-sha256
+.venv/bin/python -m kmssuite.kms.server
+```
+
+El servicio crea su almacén bajo `~/kmssuite-data/kms`. Para detenerlo, usa
+`Ctrl+C`.
+
+## 6. Registrar el cliente e iniciar servicios en M2
+
+En una terminal de M2 configura el registro cifrado y registra `c1`:
+
+```bash
+export PROV_DATA_DIR="$HOME/kmssuite-data/prov"
+export REGISTRY_BACKEND=envelope
+export PRF_NAME=hmac-sha256
+umask 077
+.venv/bin/python -m kmssuite.prov.registry_cli register c1 --out "$HOME/c1.kek"
+```
+
+Transfiere `$HOME/c1.kek` a M3 por SSH/SCP o mediante un medio protegido. No la
+envíes por el protocolo de provisión ni la guardes en el repositorio. En M3,
+limita los permisos:
+
+```bash
+chmod 600 "$HOME/c1.kek"
+```
+
+En la misma terminal de M2, inicia Provisión:
+
+```bash
+export PROV_BIND=0.0.0.0
+export PROV_PORT=9002
+.venv/bin/python -m kmssuite.prov.server
+```
+
+Abre otra terminal en M2 e inicia el AP con la passphrase y SSID elegidos:
+
+```bash
+export WPA_BIND=0.0.0.0
+export WPA_PORT=9003
+export WPA_PASSPHRASE="PASSPHRASE_DE_LABORATORIO"
+export WPA_SSID="KmsLab"
+export WPA_PRF=hmac-sha1
+.venv/bin/python -m kmssuite.wpa.ap
+```
+
+Mantén ambas terminales abiertas. Cada servicio es un proceso independiente;
+`Ctrl+C` lo detiene.
+
+## 7. Ejecutar pruebas desde M3
+
+En una terminal de M3, desde la raíz del repositorio, configura las direcciones
+y valores coincidentes con M1 y M2:
+
+```bash
+export KMS_HOST=IP_M1 KMS_PORT=9001
+export KMS_TOKEN="TOKEN_DE_LABORATORIO"
+export PROV_HOST=IP_M2 PROV_PORT=9002
+export WPA_HOST=IP_M2 WPA_PORT=9003
+export WPA_PASSPHRASE="PASSPHRASE_DE_LABORATORIO"
+export WPA_SSID="KmsLab"
 export WPA_PRF=hmac-sha1
 PY=.venv/bin/python
 ```
@@ -173,96 +257,100 @@ PY=.venv/bin/python
 
 ```bash
 printf 'archivo de prueba LAN\n' > /tmp/kmssuite-entrada.txt
-$PY -m kmssuite.kms.cli status
 $PY -m kmssuite.kms.cli put prueba-lan /tmp/kmssuite-entrada.txt
-$PY -m kmssuite.kms.cli list
 $PY -m kmssuite.kms.cli rotate
 $PY -m kmssuite.kms.cli get prueba-lan /tmp/kmssuite-salida.txt
 cmp /tmp/kmssuite-entrada.txt /tmp/kmssuite-salida.txt && echo "KMS OK"
 ```
 
-Se espera que `cmp` no muestre diferencias y termine con código 0.
-
-### Provisión: sesión normal y clave alterada
+### Provisión: sesión normal
 
 ```bash
-$PY -m kmssuite.prov.client --host "$PROV_HOST" --port "$PROV_PORT" --client-id c1 --kek-file "$HOME/kmssuite-keys/c1.kek" --msg hola
+$PY -m kmssuite.prov.client --host "$PROV_HOST" --port "$PROV_PORT" --client-id c1 --kek-file "$HOME/c1.kek" --msg hola
 ```
 
-Debe mostrar `ECO: hola` y que la clave de sesión fue verificada. Para probar
-el rechazo de alteración, abre otra terminal de Lubuntu, activa el mismo entorno
-del proyecto y ejecuta:
+Debe mostrar `ECO: hola` y que la clave de sesión fue verificada.
+
+### Handshake correcto e incorrecto
+
+```bash
+$PY -m kmssuite.wpa.supplicant --host "$WPA_HOST" --port "$WPA_PORT"
+env WPA_PASSPHRASE="incorrecta-para-la-prueba" $PY -m kmssuite.wpa.supplicant --host "$WPA_HOST" --port "$WPA_PORT"
+```
+
+El primero debe indicar `HANDSHAKE OK`; el segundo debe fallar con código 3.
+Este es un handshake educativo sobre TCP, no una conexión Wi-Fi real.
+
+### Alteración de clave en tránsito
+
+En otra terminal de M3, desde el repositorio, inicia el proxy:
 
 ```bash
 .venv/bin/python -m kmssuite.tools.tamper_proxy --listen 19102 --target IP_M2:9002 --mode flip
 ```
 
-En la primera terminal, conecta el cliente al proxy local:
+En la primera terminal, apunta el cliente al proxy local:
 
 ```bash
-$PY -m kmssuite.prov.client --host 127.0.0.1 --port 19102 --client-id c1 --kek-file "$HOME/kmssuite-keys/c1.kek" --msg hola
+$PY -m kmssuite.prov.client --host 127.0.0.1 --port 19102 --client-id c1 --kek-file "$HOME/c1.kek" --msg hola
 ```
 
-Debe responder `RECHAZADA: ICV inválido...` y salir con código 3. Detén el proxy
-con `Ctrl+C`.
+Se espera `RECHAZADA: ICV inválido` y código de salida 3. Detén el proxy con
+`Ctrl+C`.
 
-### Handshake tipo WPA2 simulado
+### Captura opcional de la provisión
 
-Con la configuración correcta:
+En una terminal de M3 captura el tráfico entre M3 y M2:
 
 ```bash
-$PY -m kmssuite.wpa.supplicant --host "$WPA_HOST" --port "$WPA_PORT"
+sudo tcpdump -i any -U -w /tmp/kmssuite-prov.pcap "tcp port 9002"
 ```
 
-Debe indicar `HANDSHAKE OK`. La passphrase incorrecta debe fallar con código 3:
+Mientras la captura corre, en otra terminal de M3 repite la provisión con la
+opción de depuración:
 
 ```bash
-env WPA_PASSPHRASE="passphrase-incorrecta" $PY -m kmssuite.wpa.supplicant --host "$WPA_HOST" --port "$WPA_PORT"
+.venv/bin/python -m kmssuite.prov.client --host IP_M2 --port 9002 --client-id c1 --kek-file "$HOME/c1.kek" --msg hola --debug-print-key
 ```
 
-Este handshake es una simulación educativa sobre TCP, no una conexión Wi-Fi
-real ni una implementación de autenticación 802.11.
-
-## 7. Prueba de conectividad y diagnóstico
-
-Desde Lubuntu puedes comprobar que cada puerto acepta conexiones:
+Detén `tcpdump` con `Ctrl+C`. Copia el valor `SESSION_KEY_HEX` que imprimió el
+cliente y analiza la captura:
 
 ```bash
-python3 -c 'import socket; s=socket.create_connection(("IP_M1",9001),3); print("9001 OK"); s.close()'
-python3 -c 'import socket; s=socket.create_connection(("IP_M2",9002),3); print("9002 OK"); s.close()'
-python3 -c 'import socket; s=socket.create_connection(("IP_M2",9003),3); print("9003 OK"); s.close()'
+sudo chown "$USER":"$(id -gn)" /tmp/kmssuite-prov.pcap
+chmod 600 /tmp/kmssuite-prov.pcap
+.venv/bin/python -m kmssuite.tools.pcap_scan /tmp/kmssuite-prov.pcap SESSION_KEY_HEX
 ```
 
-Si falla una conexión, confirma la IP en ambos equipos, que el proceso siga
-activo, que la regla de firewall corresponda al perfil de red activo y que el
-origen permitido sea la IP de M3. En Windows, un administrador puede revisar
-el puerto en escucha con:
+Reemplaza `SESSION_KEY_HEX` por el valor hexadecimal completo. El resultado
+esperado es que la clave de sesión no aparece en claro.
 
-```powershell
-Get-NetTCPConnection -State Listen -LocalPort 9001
-```
+## 8. Benchmark opcional de las tres máquinas
 
-Cambia el puerto a 9002 o 9003 para revisar Windows 2. El `ConnectionRefused`
-normalmente significa que el servicio no está iniciado; un timeout suele
-indicar IP o firewall incorrectos.
-
-## 8. Benchmark opcional
-
-Ejecuta el benchmark localmente en cada equipo para comparar sus resultados:
+Ejecuta en cada portátil, desde el checkout:
 
 ```bash
 .venv/bin/python -m kmssuite.bench.run_bench --out bench/results --iters 3000 --rounds 2
 ```
 
-En Windows, usa `.\.venv\Scripts\python.exe` en lugar de `.venv/bin/python`.
-Reúne los CSV de los tres equipos en el mismo directorio y, desde uno de ellos,
-ejecuta:
+Los hostnames deben ser distintos para que los CSV no se sobrescriban. Copia
+los tres archivos CSV a `bench/results/` en M3 usando SSH/SCP o un medio
+protegido. Desde la raíz del repositorio en M3 genera el informe:
 
 ```bash
 .venv/bin/python -m kmssuite.bench.report --results bench/results
 ```
 
-El reporte agrega los hosts cuyos CSV estén presentes. El script
-`deploy/run_bench_all.sh` automatiza la recolección solo cuando los tres hosts
-son compatibles con el despliegue Linux/SSH configurado; no hace esa copia
-automáticamente desde Windows.
+El informe queda en `docs/BENCH_REPORT.md` y la selección en
+`config/selected_prf.env`. Esto ejecuta el benchmark de forma manual en
+cualquier distribución con los requisitos Python instalados.
+
+## Despliegue automatizado opcional
+
+`make deploy-*` y `deploy/provision_host.sh` **no son portables a cualquier
+distribución**: el aprovisionamiento requiere `apt-get` y las unidades de
+servicio requieren `systemd`. Para usarlo, los tres hosts deben cumplir esos
+requisitos, tener SSH, `rsync`, el mismo usuario de despliegue y `sudo` sin
+contraseña. Para la presentación entre distribuciones distintas, usa los pasos
+manuales de esta guía; no necesitas crear el usuario `deploy` ni conceder
+`NOPASSWD: ALL`.

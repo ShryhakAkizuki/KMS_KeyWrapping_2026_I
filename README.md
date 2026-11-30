@@ -72,9 +72,10 @@ Desde Bash/WSL, copia `config/hosts.example.env` y `config/secrets.example.env` 
 `hosts.env` y `secrets.env`, y reemplaza todos los valores de ejemplo por los reales.
 No compartas ni versionees los archivos de secretos.
 
-Para una LAN con Lubuntu y dos equipos Windows, sigue la
-[guía de pruebas manuales multiplataforma](docs/GUIA_PRUEBAS_LAN.md); los
-scripts de despliegue automatizado no aprovisionan Windows.
+Para una demo en tres equipos Linux, conectados por switch con IP estática o
+por VPN, consulta la [guía de pruebas LAN](docs/GUIA_PRUEBAS_LAN.md). Incluye
+un modo manual portable; los scripts automatizados siguen limitados a hosts
+con `apt` y `systemd`.
 
 ```bash
 make deploy-kms
