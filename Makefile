@@ -30,3 +30,6 @@ deploy-all: deploy-kms deploy-prov deploy-client
 
 smoke:
 	bash deploy/smoke_test.sh
+
+deploy-bench:
+	bash deploy/run_bench_all.sh

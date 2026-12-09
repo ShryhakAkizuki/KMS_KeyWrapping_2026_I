@@ -10,3 +10,4 @@ config/secrets.env
 *.kek
 *.pcap
 data/
+plan/
