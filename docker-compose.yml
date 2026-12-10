@@ -1,0 +1,102 @@
+name: kmssuite
+
+networks:
+  kmssuite-net:
+    driver: bridge
+
+volumes:
+  kms-data:
+  prov-data:
+
+services:
+  kms:
+    build:
+      context: .
+      dockerfile: deploy/docker/Dockerfile.kms
+    user: root
+    environment:
+      KMS_DATA_DIR: /var/lib/kmssuite/kms
+      KMS_TOKEN: ${KMS_TOKEN:?definir en config/secrets.env}
+      KMS_PORT: "9001"
+      KMS_BIND: 0.0.0.0
+      PRF_NAME: ${PRF_NAME:-hmac-sha256}
+      LOG_LEVEL: INFO
+    volumes:
+      - kms-data:/var/lib/kmssuite
+    ports:
+      - "127.0.0.1:9001:9001"
+    networks: [kmssuite-net]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import socket; socket.create_connection(('127.0.0.1',9001),2)"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  prov:
+    build:
+      context: .
+      dockerfile: deploy/docker/Dockerfile.prov
+    user: root
+    environment:
+      PROV_DATA_DIR: /var/lib/kmssuite/prov
+      REGISTRY_BACKEND: envelope
+      PROV_PORT: "9002"
+      PROV_BIND: 0.0.0.0
+      PRF_NAME: ${PRF_NAME:-hmac-sha256}
+      LOG_LEVEL: INFO
+    volumes:
+      - prov-data:/var/lib/kmssuite
+    ports:
+      - "127.0.0.1:9002:9002"
+    networks: [kmssuite-net]
+    depends_on:
+      kms:
+        condition: service_healthy
+
+  wpa-ap:
+    build:
+      context: .
+      dockerfile: deploy/docker/Dockerfile.wpa
+    environment:
+      WPA_PASSPHRASE: ${WPA_PASSPHRASE:?definir en config/secrets.env}
+      WPA_SSID: ${WPA_SSID:-KmsLab}
+      WPA_PORT: "9003"
+      WPA_BIND: 0.0.0.0
+      WPA_PRF: hmac-sha1
+      LOG_LEVEL: INFO
+    ports:
+      - "127.0.0.1:9003:9003"
+    networks: [kmssuite-net]
+
+  tamper-proxy:
+    build:
+      context: .
+      dockerfile: deploy/docker/Dockerfile.client
+    command: python -m kmssuite.tools.tamper_proxy --listen 9102 --target prov:9002 --mode flip
+    ports:
+      - "127.0.0.1:9102:9102"
+    networks: [kmssuite-net]
+    depends_on: [prov]
+
+  client:
+    build:
+      context: .
+      dockerfile: deploy/docker/Dockerfile.client
+    environment:
+      KMS_HOST: kms
+      KMS_PORT: "9001"
+      KMS_TOKEN: ${KMS_TOKEN:?definir en config/secrets.env}
+      PROV_HOST: prov
+      PROV_PORT: "9002"
+      WPA_HOST: wpa-ap
+      WPA_PORT: "9003"
+      WPA_PASSPHRASE: ${WPA_PASSPHRASE:?definir en config/secrets.env}
+      WPA_SSID: ${WPA_SSID:-KmsLab}
+      WPA_PRF: hmac-sha1
+    volumes:
+      - ./bench/results:/app/bench/results
+    networks: [kmssuite-net]
+    depends_on:
+      kms:
+        condition: service_healthy
+    profiles: [tools]
