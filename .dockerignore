@@ -1,0 +1,15 @@
+.git
+.gitignore
+.venv
+__pycache__
+*.pyc
+*.egg-info
+.pytest_cache
+.env/
+docs/
+config/*.env
+!config/*.example.env
+*.kek
+*.pcap
+bench/results
+data/
