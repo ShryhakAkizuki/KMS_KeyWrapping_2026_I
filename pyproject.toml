@@ -6,7 +6,12 @@ build-backend = "setuptools.build_meta"
 name = "kmssuite"
 version = "0.1.0"
 requires-python = ">=3.10"
-dependencies = ["cryptography>=42"]
+dependencies = [
+  "cryptography>=42",
+  # 1.1: parser TOML condicional. Python 3.11+ trae tomllib en stdlib;
+  # en 3.10 se usa tomli para NO subir el mínimo declarado a 3.11.
+  "tomli>=2; python_version < '3.11'",
+]
 
 [project.optional-dependencies]
 dev = ["pytest>=8"]

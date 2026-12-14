@@ -1,13 +1,14 @@
-"""Servicio Mini-KMS por TCP. Variables: KMS_DATA_DIR, KMS_TOKEN, KMS_PORT, KMS_BIND, PRF_NAME."""
+"""Servicio Mini-KMS por TCP. Configuración centralizada vía common/settings.py (sección [kms])."""
 from __future__ import annotations
 
 import hmac
 import logging
+import sys
 
-from kmssuite.common.config import env, env_int
 from kmssuite.common.framing import b64d, b64e, recv_msg, send_msg
 from kmssuite.common.keywrap import IntegrityError
 from kmssuite.common.server import serve_forever
+from kmssuite.common.settings import ConfigError, load_settings
 from kmssuite.kms.core import KmsError, MiniKms
 
 log = logging.getLogger("kmssuite.kms")
@@ -47,10 +48,16 @@ def make_handler(kms: MiniKms, token: str):
 
 
 def main() -> None:
-    logging.basicConfig(level=env("LOG_LEVEL", "INFO"), format="%(asctime)s %(name)s %(message)s")
-    kms = MiniKms(env("KMS_DATA_DIR", required=True), prf_name=env("PRF_NAME", "hmac-sha256"))
-    token = env("KMS_TOKEN", required=True)
-    serve_forever(env("KMS_BIND", "0.0.0.0"), env_int("KMS_PORT", 9001), make_handler(kms, token))
+    try:
+        cfg = load_settings("kms")
+        logging.basicConfig(level=cfg.get("log_level", "INFO"), format="%(asctime)s %(name)s %(message)s")
+        data_dir = cfg.require("kms_data_dir")
+        token = str(cfg.require("kms_token"))
+        kms = MiniKms(data_dir, prf_name=cfg.get("prf_name", "hmac-sha256"))
+        serve_forever(cfg.get("bind", "127.0.0.1"), int(cfg.get("port", 9001)), make_handler(kms, token))
+    except ConfigError as exc:
+        print(f"ERROR DE CONFIGURACIÓN: {exc}", file=sys.stderr)
+        sys.exit(4)
 
 
 if __name__ == "__main__":

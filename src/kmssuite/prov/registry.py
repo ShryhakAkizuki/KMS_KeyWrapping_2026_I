@@ -5,9 +5,9 @@ import json
 import threading
 from pathlib import Path
 
-from kmssuite.common.config import env
 from kmssuite.common.drbg import HmacDrbg, get_drbg
 from kmssuite.common.fsutil import atomic_write
+from kmssuite.common.settings import Settings
 from kmssuite.kms.core import MiniKms
 from kmssuite.prov.proto import CLIENT_ID_RE
 
@@ -73,11 +73,19 @@ class Registry:
             return sorted(self._load())
 
 
-def storage_from_env() -> FileStorage | EnvelopeStorage:
-    backend = env("REGISTRY_BACKEND", "file")
-    data_dir = env("PROV_DATA_DIR", required=True)
+def storage_from_settings(settings: Settings) -> FileStorage | EnvelopeStorage:
+    """Construye el almacenamiento del registro desde la configuración centralizada."""
+    backend = settings.get("registry_backend", "file")
+    data_dir = settings.require("prov_data_dir")
     if backend == "file":
         return FileStorage(Path(data_dir) / "registry.json")
     if backend == "envelope":
-        return EnvelopeStorage(data_dir, env("PRF_NAME", "hmac-sha256"))
-    raise ValueError(f"REGISTRY_BACKEND desconocido: {backend} (usa file|envelope)")
+        return EnvelopeStorage(data_dir, settings.get("prf_name", "hmac-sha256"))
+    raise ValueError(f"registry_backend desconocido: {backend} (usa file|envelope)")
+
+
+def storage_from_env() -> FileStorage | EnvelopeStorage:
+    """DEPRECCADO (MOD-1): usar storage_from_settings(load_settings("prov"))."""
+    from kmssuite.common.settings import load_settings
+
+    return storage_from_settings(load_settings("prov"))

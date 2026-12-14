@@ -1,4 +1,8 @@
-"""Lectura de configuración desde variables de entorno."""
+"""DEPRECCADO (MOD-1): usar `kmssuite.common.settings.load_settings()`.
+
+Se conserva para no romper imports existentes, pero los nuevos puntos de
+entrada no deben leer el entorno con estas funciones.
+"""
 from __future__ import annotations
 
 import os

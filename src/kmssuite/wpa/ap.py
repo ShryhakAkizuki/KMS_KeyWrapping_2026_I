@@ -1,10 +1,11 @@
-"""AP (autenticador). Variables: WPA_PASSPHRASE, WPA_SSID, WPA_AP_MAC, WPA_STA_MAC, WPA_PORT, WPA_BIND, WPA_PRF."""
+"""AP (autenticador). Configuración centralizada vía common/settings.py (sección [wpa])."""
 from __future__ import annotations
 
 import logging
+import sys
 
-from kmssuite.common.config import env, env_int
 from kmssuite.common.server import serve_forever
+from kmssuite.common.settings import ConfigError, load_settings
 from kmssuite.wpa.handshake import HandshakeError, derive_pmk, mac_bytes, run_authenticator
 
 log = logging.getLogger("kmssuite.wpa.ap")
@@ -23,12 +24,17 @@ def make_handler(pmk: bytes, aa: bytes, spa: bytes, prf_name: str):
 
 
 def main() -> None:
-    logging.basicConfig(level=env("LOG_LEVEL", "INFO"), format="%(asctime)s %(name)s %(message)s")
-    pmk = derive_pmk(env("WPA_PASSPHRASE", required=True), env("WPA_SSID", "KmsLab"))
-    aa = mac_bytes(env("WPA_AP_MAC", "aa:bb:cc:00:00:01"))
-    spa = mac_bytes(env("WPA_STA_MAC", "aa:bb:cc:00:00:02"))
-    serve_forever(env("WPA_BIND", "0.0.0.0"), env_int("WPA_PORT", 9003),
-                  make_handler(pmk, aa, spa, env("WPA_PRF", "hmac-sha1")))
+    try:
+        cfg = load_settings("wpa")
+        logging.basicConfig(level=cfg.get("log_level", "INFO"), format="%(asctime)s %(name)s %(message)s")
+        pmk = derive_pmk(str(cfg.require("wpa_passphrase")), cfg.get("wpa_ssid", "KmsLab"))
+        aa = mac_bytes(cfg.get("wpa_ap_mac", "aa:bb:cc:00:00:01"))
+        spa = mac_bytes(cfg.get("wpa_sta_mac", "aa:bb:cc:00:00:02"))
+        serve_forever(cfg.get("bind", "127.0.0.1"), int(cfg.get("port", 9003)),
+                      make_handler(pmk, aa, spa, cfg.get("prf_name", "hmac-sha1")))
+    except ConfigError as exc:
+        print(f"ERROR DE CONFIGURACIÓN: {exc}", file=sys.stderr)
+        sys.exit(4)
 
 
 if __name__ == "__main__":

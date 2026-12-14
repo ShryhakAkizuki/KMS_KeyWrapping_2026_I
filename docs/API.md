@@ -13,7 +13,12 @@ common/prf.py: PRFS ; derive(name,key,label,context,length)->bytes
 common/framing.py: MAX_FRAME ; b64e(data)->str ; b64d(text)->bytes
                    send_msg(sock,obj)->None ; recv_exact(sock,n)->bytes ; recv_msg(sock)->dict
 common/server.py: make_server(host,port,handle,timeout=30.0) ; serve_forever(host,port,handle)->None
-common/config.py: env(name,default=None,required=False)->str|None ; env_int(name,default)->int
+common/config.py: DEPRECCADO (MOD-1): usar settings.py. env(name,default=None,required=False)->str|None ; env_int(name,default)->int
+common/settings.py: ConfigError ; Settings(component,values={},source=None){get(name,default=None),require(name,hint=None)}
+                    DEFAULTS ; REQUIRED ; PRF_NAMES ; REGISTRY_BACKENDS
+                    load_settings(component)->Settings   # component: kms|prov|wpa|client
+                    required_fields(component)->tuple[str,...]
+                    Precedencia: defaults < TOML (KMSSUITE_CONFIG|./kmssuite.toml|config/kmssuite.toml) < env
 common/fsutil.py: atomic_write(path,data,mode=0o600)->None
 ```
 
@@ -24,11 +29,11 @@ kms/core.py: KmsError ; MiniKms(data_dir,prf_name="hmac-sha256",drbg=None)
              put(obj_id,data,overwrite=False)->str ; get(obj_id)->bytes
              list_objects()->list[dict] ; rotate()->int ; rewrap_pending()->int
              status()->dict ; active_version
-kms/server.py: make_handler(kms,token) ; main()
+kms/server.py: make_handler(kms,token) ; main()  # ConfigError -> salida 4
 kms/client.py: KmsRemoteError ; KmsClient(host,port,token,timeout=30.0)
-              KmsClient.from_env() ; put(id,data,overwrite=False)->str ; get(id)->bytes
-              rotate()->int ; list()->list[dict] ; status()->dict
-kms/cli.py: main(argv=None)->int
+              KmsClient.from_env()  # usa load_settings("client") ; put(id,data,overwrite=False)->str
+              get(id)->bytes ; rotate()->int ; list()->list[dict] ; status()->dict
+kms/cli.py: main(argv=None)->int  # 0 ok, 2 error remoto/uso, 4 configuración inválida
 ```
 
 ## Provisión
@@ -38,11 +43,13 @@ prov/proto.py: CLIENT_ID_RE ; SESSION_LABEL ; session_aad(sid,direction(b"C"|b"S
 prov/registry.py: FileStorage(path){read()->bytes|None,write(bytes)}
                   EnvelopeStorage(data_dir,prf_name="hmac-sha256"){read(),write(bytes),.kms:MiniKms}
                   Registry(storage,drbg=None){register(id)->kek,get(id)->bytes|None,list_ids()}
-                  storage_from_env() accepts REGISTRY_BACKEND=file|envelope
-prov/server.py: make_handler(registry,prf_name,drbg=None) ; main()
+                  storage_from_settings(settings)->FileStorage|EnvelopeStorage  # MOD-1
+                  storage_from_env() DEPRECCADO: usar storage_from_settings(load_settings("prov"))
+prov/server.py: make_handler(registry,prf_name,drbg=None) ; main()  # ConfigError -> salida 4
 prov/client.py: KeyRejected ; talk(host,port,client_id,kek,messages:list[bytes])->(replies,session_key)
                 main(argv=None)->int (0 success, 2 local input error, 3 rejected)
 prov/registry_cli.py: main(argv=None)->int ; commands register ID --out FILE | list
+                      # 0 ok, 2 error de uso, 4 configuración inválida
 ```
 
 ## WPA2 educativo, herramientas y benchmark
@@ -54,8 +61,8 @@ wpa/handshake.py: HandshakeError ; Ptk(kck,kek,tk) ; HandshakeResult(ptk,gtk)
                   compute_mic(kck,msg_no,rc,body)->16B ; verify_mic(kck,msg_no,rc,body,mic)->bool
                   run_authenticator(sock,pmk,aa,spa,prf_name="hmac-sha1",gtk=None,drbg=None)->HandshakeResult
                   run_supplicant(sock,pmk,aa,spa,prf_name="hmac-sha1",drbg=None)->HandshakeResult
-wpa/ap.py: make_handler(pmk,aa,spa,prf_name) ; main()
-wpa/supplicant.py: main(argv=None)->int (0 success, 3 handshake failure)
+wpa/ap.py: make_handler(pmk,aa,spa,prf_name) ; main()  # ConfigError -> salida 4
+wpa/supplicant.py: main(argv=None)->int (0 éxito, 3 handshake fallido, 4 configuración inválida)
 tools/tamper_proxy.py: make_handle((host,port),mode)->handle ; tamper(msg,mode)->dict ; main()
                        modes: log|pass|flip
 tools/pcap_scan.py: key_leaks(data:bytes,key:bytes)->list[str] ; main()

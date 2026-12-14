@@ -1,25 +1,30 @@
-"""Cliente (suplicante). Uso: python -m kmssuite.wpa.supplicant --host H  (mismas variables WPA_* que el AP)"""
+"""Cliente (suplicante). Uso: python -m kmssuite.wpa.supplicant --host H  (configuración de la sección [wpa])"""
 from __future__ import annotations
 
 import argparse
 import socket
 import sys
 
-from kmssuite.common.config import env, env_int
+from kmssuite.common.settings import ConfigError, load_settings
 from kmssuite.wpa.handshake import HandshakeError, derive_pmk, mac_bytes, run_supplicant
 
 
 def main(argv: list[str] | None = None) -> int:
+    try:
+        cfg = load_settings("wpa")
+    except ConfigError as exc:
+        print(f"ERROR DE CONFIGURACIÓN: {exc}", file=sys.stderr)
+        return 4
     ap = argparse.ArgumentParser()
-    ap.add_argument("--host", default=env("WPA_HOST", "127.0.0.1"))
-    ap.add_argument("--port", type=int, default=env_int("WPA_PORT", 9003))
+    ap.add_argument("--host", default=cfg.get("host", "127.0.0.1"))
+    ap.add_argument("--port", type=int, default=int(cfg.get("port", 9003)))
     args = ap.parse_args(argv)
-    pmk = derive_pmk(env("WPA_PASSPHRASE", required=True), env("WPA_SSID", "KmsLab"))
-    aa = mac_bytes(env("WPA_AP_MAC", "aa:bb:cc:00:00:01"))
-    spa = mac_bytes(env("WPA_STA_MAC", "aa:bb:cc:00:00:02"))
+    pmk = derive_pmk(str(cfg.require("wpa_passphrase")), cfg.get("wpa_ssid", "KmsLab"))
+    aa = mac_bytes(cfg.get("wpa_ap_mac", "aa:bb:cc:00:00:01"))
+    spa = mac_bytes(cfg.get("wpa_sta_mac", "aa:bb:cc:00:00:02"))
     try:
         with socket.create_connection((args.host, args.port), timeout=10) as sock:
-            res = run_supplicant(sock, pmk, aa, spa, env("WPA_PRF", "hmac-sha1"))
+            res = run_supplicant(sock, pmk, aa, spa, cfg.get("prf_name", "hmac-sha1"))
     except (HandshakeError, ConnectionError, OSError) as exc:
         print(f"HANDSHAKE FALLIDO: {exc}", file=sys.stderr)
         return 3

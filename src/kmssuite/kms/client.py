@@ -3,8 +3,8 @@ from __future__ import annotations
 
 import socket
 
-from kmssuite.common.config import env, env_int
 from kmssuite.common.framing import b64d, b64e, recv_msg, send_msg
+from kmssuite.common.settings import ConfigError, load_settings
 
 
 class KmsRemoteError(Exception):
@@ -17,7 +17,14 @@ class KmsClient:
 
     @classmethod
     def from_env(cls) -> "KmsClient":
-        return cls(env("KMS_HOST", "127.0.0.1"), env_int("KMS_PORT", 9001), env("KMS_TOKEN", required=True))
+        """Construye el cliente desde la configuración centralizada (sección [client])."""
+        cfg = load_settings("client")
+        return cls(
+            cfg.get("host", "127.0.0.1"),
+            int(cfg.get("port", 9001)),
+            str(cfg.require("kms_token")),
+            timeout=float(cfg.get("client_timeout", 30.0)),
+        )
 
     def _call(self, req: dict) -> dict:
         with socket.create_connection((self.host, self.port), timeout=self.timeout) as sock:

@@ -1,17 +1,18 @@
-"""Servidor de provisión. Variables: PROV_DATA_DIR, PROV_PORT, PROV_BIND, PRF_NAME."""
+"""Servidor de provisión. Configuración centralizada vía common/settings.py (sección [prov])."""
 from __future__ import annotations
 
 import logging
+import sys
 
 from kmssuite.common.aead import open_sealed, seal
-from kmssuite.common.config import env, env_int
 from kmssuite.common.drbg import HmacDrbg, get_drbg
 from kmssuite.common.framing import b64d, b64e, recv_msg, send_msg
 from kmssuite.common.keywrap import IntegrityError, wrap_key
 from kmssuite.common.prf import derive
 from kmssuite.common.server import serve_forever
+from kmssuite.common.settings import ConfigError, load_settings
 from kmssuite.prov.proto import SESSION_LABEL, session_aad
-from kmssuite.prov.registry import Registry, storage_from_env
+from kmssuite.prov.registry import Registry, storage_from_settings
 
 log = logging.getLogger("kmssuite.prov")
 
@@ -57,13 +58,18 @@ def make_handler(registry: Registry, prf_name: str, drbg: HmacDrbg | None = None
 
 
 def main() -> None:
-    logging.basicConfig(level=env("LOG_LEVEL", "INFO"), format="%(asctime)s %(name)s %(message)s")
-    registry = Registry(storage_from_env())
-    serve_forever(
-        env("PROV_BIND", "0.0.0.0"),
-        env_int("PROV_PORT", 9002),
-        make_handler(registry, env("PRF_NAME", "hmac-sha256")),
-    )
+    try:
+        cfg = load_settings("prov")
+        logging.basicConfig(level=cfg.get("log_level", "INFO"), format="%(asctime)s %(name)s %(message)s")
+        registry = Registry(storage_from_settings(cfg))
+        serve_forever(
+            cfg.get("bind", "127.0.0.1"),
+            int(cfg.get("port", 9002)),
+            make_handler(registry, cfg.get("prf_name", "hmac-sha256")),
+        )
+    except ConfigError as exc:
+        print(f"ERROR DE CONFIGURACIÓN: {exc}", file=sys.stderr)
+        sys.exit(4)
 
 
 if __name__ == "__main__":

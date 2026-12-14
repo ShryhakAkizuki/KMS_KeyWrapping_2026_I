@@ -1,0 +1,70 @@
+# kmssuite — configuración de ejemplo (MOD-1)
+#
+# Copia este archivo a config/kmssuite.toml (ignorado por git) y ajusta los valores.
+# Indica la ruta con KMSSUITE_CONFIG=/ruta/a/kmssuite.toml o colócalo en
+# ./kmssuite.toml o config/kmssuite.toml (búsqueda por ese orden).
+#
+# Precedencia:  defaults de settings.py  <  este archivo  <  variables de entorno
+# Las rutas relativas de este archivo se resuelven respecto al directorio del archivo.
+# NUNCA pongas secretos reales en el archivo si el repo se comparte: usa
+# variables de entorno (KMS_TOKEN, WPA_PASSPHRASE) en su lugar.
+
+[defaults]
+# Interfaz de escucha. El default seguro es 127.0.0.1 (solo la máquina local).
+# Para exponer el servicio en la LAN exporta KMS_BIND=0.0.0.0 (lo hace deploy/deploy.sh).
+bind = "127.0.0.1"
+# Nivel de logging: DEBUG | INFO | WARNING | ERROR
+log_level = "INFO"
+# PRF/KDF usada por Mini-KMS y provisión: hmac-sha1 | hmac-sha256 | hkdf-sha256
+prf_name = "hmac-sha256"
+# Timeout (segundos) de las conexiones de los clientes.
+client_timeout = 30.0
+
+[kms]
+# Directorio de datos del Mini-KMS (obligatorio). Relativo = relativo a este archivo.
+kms_data_dir = "../data/kms"
+# Puerto TCP del servicio.
+port = 9001
+# Interfaz de escucha del servicio Mini-KMS.
+bind = "127.0.0.1"
+# Token de acceso del cliente. Defínelo por variable de entorno (KMS_TOKEN).
+# Genera uno con: python -c "import secrets; print(secrets.token_hex(24))"
+
+[prov]
+# Directorio de datos del servidor de provisión (obligatorio).
+prov_data_dir = "../data/prov"
+# Backend del registro de KEK: file (registry.json sin cifrar) | envelope (cifrado en reposo).
+registry_backend = "envelope"
+# Puerto TCP del servicio de provisión.
+port = 9002
+# Interfaz de escucha del servicio de provisión.
+bind = "127.0.0.1"
+
+[wpa]
+# Frase WPA (obligatoria, 8-63 caracteres). Defínela por variable de entorno: WPA_PASSPHRASE.
+# wpa_passphrase = "cambia-esta-frase-larga"
+# Nombre de la red (SSID).
+wpa_ssid = "KmsLab"
+# MAC del autenticador (AP) y del suplicante (STA).
+wpa_ap_mac = "aa:bb:cc:00:00:01"
+wpa_sta_mac = "aa:bb:cc:00:00:02"
+# Puerto TCP del AP educativo.
+port = 9003
+# Interfaz de escucha del AP.
+bind = "127.0.0.1"
+# PRF del handshake (por defecto hmac-sha1, como en el WPA2 real).
+prf_name = "hmac-sha1"
+
+[client]
+# Host y puerto del Mini-KMS al que se conecta la CLI.
+host = "127.0.0.1"
+port = 9001
+# Host y puerto del servidor de provisión.
+prov_host = "127.0.0.1"
+prov_port = 9002
+# Host y puerto del AP WPA educativo.
+wpa_host = "127.0.0.1"
+wpa_port = 9003
+# Timeout (segundos) de las llamadas del cliente.
+client_timeout = 30.0
+# Token del Mini-KMS: defínelo por variable de entorno (KMS_TOKEN).

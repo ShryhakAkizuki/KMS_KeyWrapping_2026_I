@@ -5,6 +5,7 @@ import argparse
 import sys
 from pathlib import Path
 
+from kmssuite.common.settings import ConfigError
 from kmssuite.kms.client import KmsClient, KmsRemoteError
 
 
@@ -15,7 +16,11 @@ def main(argv: list[str] | None = None) -> int:
     g = sub.add_parser("get"); g.add_argument("name"); g.add_argument("out")
     sub.add_parser("rotate"); sub.add_parser("list"); sub.add_parser("status")
     args = ap.parse_args(argv)
-    client = KmsClient.from_env()
+    try:
+        client = KmsClient.from_env()
+    except ConfigError as exc:
+        print(f"ERROR DE CONFIGURACIÓN: {exc}", file=sys.stderr)
+        return 4
     try:
         if args.cmd == "put":
             client.put(args.name, Path(args.file).read_bytes(), overwrite=args.overwrite)
