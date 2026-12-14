@@ -11,7 +11,9 @@ def atomic_write(path: str | Path, data: bytes, mode: int = 0o600) -> None:
     path = Path(path)
     fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".tmp-")
     try:
-        os.fchmod(fd, mode)
+        # MOD-2/2.1: el modo POSIX solo aplica en POSIX; en Windows se delega a la ACL del directorio de datos.
+        if os.name == "posix":
+            os.fchmod(fd, mode)
         with os.fdopen(fd, "wb") as fh:
             fh.write(data)
             fh.flush()

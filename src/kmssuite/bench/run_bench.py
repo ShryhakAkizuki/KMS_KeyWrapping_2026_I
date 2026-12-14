@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import os
 import platform
 import socket
 import time
@@ -27,13 +28,17 @@ FIELDS = [
 
 
 def cpu_name() -> str:
-    try:
-        for line in Path("/proc/cpuinfo").read_text().splitlines():
-            if line.lower().startswith(("model name", "hardware", "model\t")):
-                return line.split(":", 1)[1].strip()
-    except OSError:
-        pass
-    return platform.processor() or platform.machine()
+    """Detecta el nombre de la CPU de forma portable (MOD-2/2.4); no cambia el esquema del CSV."""
+    if os.name == "posix":
+        try:
+            # MOD-2/2.4: /proc/cpuinfo solo existe en Linux (POSIX); encoding explícito.
+            for line in Path("/proc/cpuinfo").read_text(encoding="utf-8").splitlines():
+                if line.lower().startswith(("model name", "hardware", "model\t")):
+                    return line.split(":", 1)[1].strip()
+        except OSError:
+            pass
+    # macOS/Windows (y POSIX sin /proc/cpuinfo): descripción de plataforma y arquitectura.
+    return platform.platform() or platform.machine()
 
 
 def measure(fn: Callable[[], object], iters: int, warmup: int, rounds: int) -> tuple[float, float, float]:

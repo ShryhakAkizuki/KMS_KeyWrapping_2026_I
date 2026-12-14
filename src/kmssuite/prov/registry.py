@@ -15,6 +15,7 @@ from kmssuite.prov.proto import CLIENT_ID_RE
 class FileStorage:
     def __init__(self, path: str | Path):
         self.path = Path(path)
+        # MOD-2/2.2: en Windows Path.mkdir(mode=...) no lanza error; solo ignora el modo (lo gobierna la ACL del directorio).
         self.path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
 
     def read(self) -> bytes | None:

@@ -27,6 +27,7 @@ class MiniKms:
         self.obj_dir = self.root / "objects"
         self.state_path = self.root / "state.json"
         for d in (self.root, self.keks_dir, self.obj_dir):
+            # MOD-2/2.2: en Windows Path.mkdir(mode=...) no lanza error; solo ignora el modo (lo gobierna la ACL del directorio).
             d.mkdir(mode=0o700, parents=True, exist_ok=True)
         self.drbg = drbg or get_drbg()
         self._lock = threading.RLock()
@@ -39,7 +40,8 @@ class MiniKms:
 
     # ---------- estado y KEK ----------
     def _read_state(self) -> dict:
-        return json.loads(self.state_path.read_text())
+        # MOD-2/2.3: encoding explícito (en Windows cp1252 corrompería los metadatos UTF-8).
+        return json.loads(self.state_path.read_text(encoding="utf-8"))
 
     def _write_state(self, state: dict) -> None:
         atomic_write(self.state_path, json.dumps(state).encode())
@@ -90,7 +92,7 @@ class MiniKms:
         bin_path, meta_path = self._paths(obj_id)
         if not meta_path.exists():
             raise KmsError("objeto inexistente")
-        meta = json.loads(meta_path.read_text())
+        meta = json.loads(meta_path.read_text(encoding="utf-8"))
         dek = unwrap_key(self._load_kek(meta["kek_version"]), b64d(meta["wrapped_dek"]))
         return open_sealed(dek, bin_path.read_bytes(), aad=obj_id.encode())
 
@@ -98,7 +100,7 @@ class MiniKms:
         out = []
         for meta_path in sorted(self.obj_dir.glob("*.dek.json")):
             obj_id = meta_path.name[: -len(".dek.json")]
-            meta = json.loads(meta_path.read_text())
+            meta = json.loads(meta_path.read_text(encoding="utf-8"))
             out.append({"id": obj_id, "kek_version": meta["kek_version"],
                         "size": (self.obj_dir / f"{obj_id}.bin").stat().st_size})
         return out
@@ -117,7 +119,7 @@ class MiniKms:
             new_kek = self._load_kek(active)
             count = 0
             for meta_path in self.obj_dir.glob("*.dek.json"):
-                meta = json.loads(meta_path.read_text())
+                meta = json.loads(meta_path.read_text(encoding="utf-8"))
                 if meta["kek_version"] == active:
                     continue
                 dek = unwrap_key(self._load_kek(meta["kek_version"]), b64d(meta["wrapped_dek"]))

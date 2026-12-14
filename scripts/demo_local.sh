@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 # Demo local: KMS + provisión + AP WPA2 + proxy, todo en loopback y datos temporales.
+# DEPRECCADO (MOD-2/2.5): usar `python scripts/demo_local.py` (o `make demo-local-py`).
+# Se mantiene solo para el flujo WSL; se eliminará en v0.2.0 con anuncio (ver PLAN_MODERNIZACION).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 

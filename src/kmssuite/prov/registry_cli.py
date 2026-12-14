@@ -29,7 +29,8 @@ def main(argv: list[str] | None = None) -> int:
             print(f"ERROR: {exc}", file=sys.stderr)
             return 2
         fd = os.open(args.out, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-        with os.fdopen(fd, "w") as stream:
+        # MOD-2/2.3: encoding explícito; solo se escribe ASCII (hex), igual en todos los SO.
+        with os.fdopen(fd, "w", encoding="ascii") as stream:
             stream.write(kek.hex() + "\n")
         print(f"cliente {args.client_id} registrado; KEK escrita en {args.out} (0600). Entrégala por un canal seguro.")
     else:

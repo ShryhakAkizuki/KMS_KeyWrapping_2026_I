@@ -49,7 +49,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--debug-print-key", action="store_true", help="SOLO para la demo de pcap")
     args = ap.parse_args(argv)
     try:
-        kek = bytes.fromhex(Path(args.kek_file).read_text().strip())
+        # MOD-2/2.3: encoding explícito (la KEK es ASCII/hex; evita la codificación regional de Windows).
+        kek = bytes.fromhex(Path(args.kek_file).read_text(encoding="ascii").strip())
     except (OSError, ValueError) as exc:
         print(f"ERROR: no se pudo leer la KEK: {exc}", file=sys.stderr)
         return 2
