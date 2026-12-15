@@ -1,0 +1,24 @@
+# kmssuite — configuración montada en el contenedor M3.
+
+[defaults]
+bind = "127.0.0.1"
+log_level = "INFO"
+prf_name = "hmac-sha256"
+client_timeout = 30.0
+
+[client]
+host = "127.0.0.1"
+port = 9001
+prov_host = "127.0.0.1"
+prov_port = 9002
+wpa_host = "127.0.0.1"
+wpa_port = 9003
+client_timeout = 30.0
+
+[wpa]
+wpa_ssid = "KmsLab"
+wpa_ap_mac = "aa:bb:cc:00:00:01"
+wpa_sta_mac = "aa:bb:cc:00:00:02"
+port = 9003
+bind = "127.0.0.1"
+prf_name = "hmac-sha1"

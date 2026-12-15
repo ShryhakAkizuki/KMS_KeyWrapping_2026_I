@@ -1,0 +1,35 @@
+# M1 — Mini-KMS.
+#
+# Uso:
+#   export KMS_TOKEN=...
+#   export KMS_BIND_HOST=IP_TAILSCALE_DE_M1
+#   docker compose -f deploy/docker/docker-compose.kms.yml up -d --wait
+#
+name: kmssuite-kms
+
+services:
+  kms:
+    image: kmssuite:0.1.0
+    build:
+      context: ../..
+      dockerfile: Dockerfile
+    container_name: kmssuite-kms
+    command: ["kmssuite.kms.server"]
+    environment:
+      KMS_TOKEN: ${KMS_TOKEN:?exporta KMS_TOKEN antes de up (python -c "import secrets; print(secrets.token_hex(24))")}
+      KMSSUITE_HEALTH_PORT: "9001"
+    ports:
+      - "${KMS_BIND_HOST:-127.0.0.1}:9001:9001"
+    volumes:
+      - ./docker-compose.kms.toml:/etc/kmssuite/kmssuite.toml:ro
+      - kms-data:/var/lib/kmssuite/kms
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "kmssuite-healthcheck"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
+
+volumes:
+  kms-data:

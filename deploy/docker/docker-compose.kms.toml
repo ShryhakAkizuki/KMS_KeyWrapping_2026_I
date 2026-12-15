@@ -1,0 +1,13 @@
+# kmssuite — configuración montada en el contenedor M1.
+
+[defaults]
+bind = "0.0.0.0"
+log_level = "INFO"
+prf_name = "hmac-sha256"
+client_timeout = 30.0
+
+[kms]
+kms_data_dir = "/var/lib/kmssuite/kms"
+port = 9001
+bind = "0.0.0.0"
+# kms_token: defínelo por variable de entorno (KMS_TOKEN). NUNCA aquí.

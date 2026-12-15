@@ -1,5 +1,6 @@
 .env/
 .env/*
+deploy/docker/.env
 .venv/
 __pycache__/
 *.pyc
@@ -10,5 +11,6 @@ config/secrets.env
 config/kmssuite.toml
 *.kek
 *.pcap
+deploy/docker/c1.kek
 data/
 plan/

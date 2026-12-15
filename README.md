@@ -61,6 +61,29 @@ El informe queda en `docs/BENCH_REPORT.md` y la selección en
 `config/selected_prf.env`. Para F15, `bash deploy/run_bench_all.sh` recoge resultados
 de M1, M2 y M3 y vuelve a generar ambos archivos.
 
+## Despliegue con contenedores (opcional, local)
+
+MOD-3 añade un flujo **headless** con tres despliegues Docker **independientes**
+(un compose por rol, como la guía LAN): M1 Mini-KMS, M2 Provisión+AP y M3
+cliente. Contenedores mínimos con usuario no root, healthcheck, datos
+persistentes en volúmenes named e intercomunicación por las IPs Tailscale del
+host:
+
+```bash
+export KMS_TOKEN="$(python3 -c 'import secrets; print(secrets.token_hex(24))')"
+export WPA_PASSPHRASE="una-frase-larga-segura"   # 8-63 caracteres
+# M1:
+docker compose -f deploy/docker/docker-compose.kms.yml up -d --wait
+# M2:
+docker compose -f deploy/docker/docker-compose.prov.yml up -d --wait
+# M3 (cliente efímero):
+docker compose -f deploy/docker/docker-compose.client.yml run --rm cliente kmssuite.kms.cli status
+```
+
+Documentación completa (roles M1/M2/M3, puertos 9001/9002/9003/9102, volúmenes,
+Tailscale, build multi-arquitectura y solución de problemas) en
+[deploy/README.md](deploy/README.md).
+
 ## Despliegue opcional en tres máquinas
 
 - **M1 (`kms`)**: Mini-KMS, TCP 9001.

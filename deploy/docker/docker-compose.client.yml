@@ -1,0 +1,39 @@
+# M3 — Cliente.
+#
+# Uso:
+#   export KMS_TOKEN=...
+#   export KMS_HOST=IP_TAILSCALE_DE_M1
+#   export PROV_HOST=IP_TAILSCALE_DE_M2
+#   export WPA_HOST=IP_TAILSCALE_DE_M2
+#   export WPA_PASSPHRASE=...
+#   docker compose -f deploy/docker/docker-compose.client.yml run --rm cliente \
+#     kmssuite.kms.cli put prueba-lan /data/prueba-lan.txt
+#
+name: kmssuite-client
+
+services:
+  cliente:
+    image: kmssuite:0.1.0
+    build:
+      context: ../..
+      dockerfile: Dockerfile
+    container_name: kmssuite-cliente
+    command: ["kmssuite.kms.cli", "status"]
+    environment:
+      KMS_TOKEN: ${KMS_TOKEN:?exporta KMS_TOKEN antes de usar el cliente}
+      KMS_HOST: ${KMS_HOST:-host.docker.internal}
+      KMS_PORT: ${KMS_PORT:-9001}
+      PROV_HOST: ${PROV_HOST:-host.docker.internal}
+      PROV_PORT: ${PROV_PORT:-9002}
+      WPA_HOST: ${WPA_HOST:-host.docker.internal}
+      WPA_PORT: ${WPA_PORT:-9003}
+      WPA_PASSPHRASE: ${WPA_PASSPHRASE:-}
+      WPA_SSID: ${WPA_SSID:-KmsLab}
+    volumes:
+      - ./docker-compose.client.toml:/etc/kmssuite/kmssuite.toml:ro
+      - ./c1.kek:/var/lib/kmssuite/kek/c1.kek:ro
+      - cliente-data:/data
+    restart: "no"
+
+volumes:
+  cliente-data:

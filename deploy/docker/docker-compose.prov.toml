@@ -1,0 +1,21 @@
+# kmssuite — configuración montada en el contenedor M2 (Provisión + AP WPA2).
+
+[defaults]
+bind = "0.0.0.0"
+log_level = "INFO"
+prf_name = "hmac-sha256"
+client_timeout = 30.0
+
+[prov]
+prov_data_dir = "/var/lib/kmssuite/prov"
+registry_backend = "envelope"
+port = 9002
+bind = "0.0.0.0"
+
+[wpa]
+wpa_ssid = "KmsLab"
+wpa_ap_mac = "aa:bb:cc:00:00:01"
+wpa_sta_mac = "aa:bb:cc:00:00:02"
+port = 9003
+bind = "0.0.0.0"
+prf_name = "hmac-sha1"

@@ -1,0 +1,64 @@
+# M2 — Provisión de claves y AP WPA2.
+#
+# Este compose levanta SOLO la máquina M2 (Provisión :9002 + AP WPA2 :9003). 
+#
+# Uso:
+#   export WPA_PASSPHRASE=...
+#   export PROV_BIND_HOST=IP_TAILSCALE_DE_M2
+#   export WPA_BIND_HOST=IP_TAILSCALE_DE_M2
+#   docker compose -f deploy/docker/docker-compose.prov.yml up -d --wait
+#
+# Registro del cliente c1:
+#   docker compose -f deploy/docker/docker-compose.prov.yml run --rm --entrypoint "" \
+#     prov python -m kmssuite.prov.registry_cli register c1 --out /var/lib/kmssuite/prov/c1.kek
+name: kmssuite-prov
+
+services:
+  prov:
+    image: kmssuite:0.1.0
+    build:
+      context: ../..
+      dockerfile: Dockerfile
+    container_name: kmssuite-prov
+    command: ["kmssuite.prov.server"]
+    environment:
+      KMSSUITE_HEALTH_PORT: "9002"
+    ports:
+      - "${PROV_BIND_HOST:-127.0.0.1}:9002:9002"
+    volumes:
+      - ./docker-compose.prov.toml:/etc/kmssuite/kmssuite.toml:ro
+      - prov-data:/var/lib/kmssuite/prov
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "kmssuite-healthcheck"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
+
+  wpa-ap:
+    image: kmssuite:0.1.0
+    build:
+      context: ../..
+      dockerfile: Dockerfile
+    container_name: kmssuite-wpa-ap
+    command: ["kmssuite.wpa.ap"]
+    environment:
+      WPA_PASSPHRASE: ${WPA_PASSPHRASE:?exporta WPA_PASSPHRASE antes de up (8-63 caracteres)}
+      KMSSUITE_HEALTH_PORT: "9003"
+    ports:
+      - "${WPA_BIND_HOST:-127.0.0.1}:9003:9003"
+    volumes:
+      - ./docker-compose.prov.toml:/etc/kmssuite/kmssuite.toml:ro
+    depends_on:
+      - prov
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "kmssuite-healthcheck"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
+
+volumes:
+  prov-data:

@@ -9,6 +9,8 @@ plan/
 config/hosts.env
 config/secrets.env
 config/kmssuite.toml
+deploy/docker/.env
+deploy/docker/c1.kek
 *.kek
 *.pcap
 bench/results
