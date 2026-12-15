@@ -14,3 +14,4 @@ config/kmssuite.toml
 deploy/docker/c1.kek
 data/
 plan/
+".kmssuite-kms/"  
