@@ -1,0 +1,37 @@
+# kmssuite — configuración montada en el contenedor de la GUI web (MOD-4b).
+#
+# La GUI web conecta a los servicios publicados por M1/M2; los hosts y puertos
+# se sobreescriben con variables de entorno (KMS_HOST, PROV_HOST, WPA_HOST...),
+# así que este archivo solo fija los defaults seguros y el timeout.
+# load_settings("kms"/"client"/"wpa") exige la sección de cada componente, por
+# eso se incluyen las tres (aunque la GUI solo use [client] y [wpa]).
+# NUNCA pongas secretos aquí: KMS_TOKEN y WPA_PASSPHRASE llegan por environment.
+
+[defaults]
+bind = "127.0.0.1"
+log_level = "INFO"
+prf_name = "hmac-sha256"
+client_timeout = 30.0
+
+[kms]
+host = "127.0.0.1"
+port = 9001
+# El token se define por variable de entorno (KMS_TOKEN), nunca en este archivo.
+
+[client]
+host = "127.0.0.1"
+port = 9001
+prov_host = "127.0.0.1"
+prov_port = 9002
+wpa_host = "127.0.0.1"
+wpa_port = 9003
+client_timeout = 30.0
+
+[wpa]
+wpa_ssid = "KmsLab"
+wpa_ap_mac = "aa:bb:cc:00:00:01"
+wpa_sta_mac = "aa:bb:cc:00:00:02"
+port = 9003
+bind = "127.0.0.1"
+prf_name = "hmac-sha1"
+# La passphrase se define por variable de entorno (WPA_PASSPHRASE).

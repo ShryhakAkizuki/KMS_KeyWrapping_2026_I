@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ titulo }}</title>
+  <script src="https://unpkg.com/htmx.org@1.9.10"></script>
+  <style>
+    :root { color-scheme: light dark; }
+    body { font-family: system-ui, sans-serif; margin: 0; background: #f5f5f7; color: #1d1d1f; }
+    header { background: #1d1d1f; color: #fff; padding: 1rem 1.5rem; }
+    header h1 { margin: 0; font-size: 1.25rem; }
+    main { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 1rem; padding: 1.5rem; }
+    section { background: #fff; border-radius: 12px; padding: 1rem 1.25rem; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+    section h2 { margin-top: 0; font-size: 1.05rem; border-bottom: 1px solid #e5e5ea; padding-bottom: .5rem; }
+    label { display: block; margin: .5rem 0 .15rem; font-size: .85rem; color: #555; }
+    input, textarea { width: 100%; box-sizing: border-box; padding: .45rem; border: 1px solid #d2d2d7; border-radius: 8px; font: inherit; }
+    button { margin-top: .75rem; padding: .5rem 1rem; border: 0; border-radius: 8px; background: #0071e3; color: #fff; font: inherit; cursor: pointer; }
+    button:hover { background: #0077ed; }
+    button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px solid #0071e3; outline-offset: 2px; }
+    .result { margin-top: .75rem; }
+    .ok { background: #e6f4ea; border: 1px solid #34a853; color: #1e7e34; padding: .6rem; border-radius: 8px; white-space: pre-wrap; }
+    .error { background: #fdecea; border: 1px solid #d93025; color: #c5221f; padding: .6rem; border-radius: 8px; }
+    table.lista { width: 100%; border-collapse: collapse; margin-top: .5rem; }
+    table.lista th, table.lista td { text-align: left; padding: .35rem; border-bottom: 1px solid #e5e5ea; font-size: .9rem; }
+    .htmx-indicator { display: none; }
+    .htmx-request .htmx-indicator { display: inline-block; }
+    .spinner { border: 2px solid #f3f3f3; border-top: 2px solid #0071e3; border-radius: 50%; width: 14px; height: 14px; animation: spin 1s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+  </style>
+</head>
+<body>
+  <header><h1>{{ titulo }}</h1></header>
+  <main>
+    <section aria-labelledby="h-kms">
+      <h2 id="h-kms">Mini-KMS</h2>
+      <form hx-post="/kms/put" hx-target="#kms-put-res" hx-swap="innerHTML">
+        <label for="put-id">Id del objeto</label>
+        <input id="put-id" name="obj_id" required pattern="[A-Za-z0-9][A-Za-z0-9._-]{0,63}" title="1-64 caracteres">
+        <label for="put-data">Contenido (texto)</label>
+        <textarea id="put-data" name="data" rows="3" required></textarea>
+        <label><input type="checkbox" name="overwrite" value="true"> Sobrescribir si existe</label>
+        <button type="submit">Cifrar y guardar (put)</button>
+        <span class="htmx-indicator spinner" aria-hidden="true"></span>
+      </form>
+      <div id="kms-put-res" class="result" aria-live="polite"></div>
+
+      <form hx-post="/kms/get" hx-target="#kms-get-res" hx-swap="innerHTML">
+        <label for="get-id">Id del objeto</label>
+        <input id="get-id" name="obj_id" required>
+        <button type="submit">Recuperar (get)</button>
+        <span class="htmx-indicator spinner" aria-hidden="true"></span>
+      </form>
+      <div id="kms-get-res" class="result" aria-live="polite"></div>
+
+      <form hx-post="/kms/rotate" hx-target="#kms-rot-res" hx-swap="innerHTML">
+        <button type="submit">Rotar KEK</button>
+        <span class="htmx-indicator spinner" aria-hidden="true"></span>
+      </form>
+      <div id="kms-rot-res" class="result" aria-live="polite"></div>
+
+      <form hx-post="/kms/list" hx-target="#kms-list-res" hx-swap="innerHTML">
+        <button type="submit">Listar objetos</button>
+        <span class="htmx-indicator spinner" aria-hidden="true"></span>
+      </form>
+      <div id="kms-list-res" class="result" aria-live="polite"></div>
+    </section>
+
+    <section aria-labelledby="h-prov">
+      <h2 id="h-prov">Provisión</h2>
+      <form hx-post="/prov/register" hx-target="#prov-res" hx-swap="innerHTML">
+        <label for="prov-id">Id de cliente</label>
+        <input id="prov-id" name="client_id" required pattern="[A-Za-z0-9][A-Za-z0-9._-]{0,31}" title="1-32 caracteres">
+        <button type="submit">Registrar cliente (genera KEK)</button>
+        <span class="htmx-indicator spinner" aria-hidden="true"></span>
+      </form>
+      <div id="prov-res" class="result" aria-live="polite"></div>
+
+      <form hx-post="/prov/list" hx-target="#prov-list-res" hx-swap="innerHTML">
+        <button type="submit">Listar clientes</button>
+        <span class="htmx-indicator spinner" aria-hidden="true"></span>
+      </form>
+      <div id="prov-list-res" class="result" aria-live="polite"></div>
+    </section>
+
+    <section aria-labelledby="h-wpa">
+      <h2 id="h-wpa">WPA2 (handshake local)</h2>
+      <form hx-post="/wpa/handshake" hx-target="#wpa-res" hx-swap="innerHTML">
+        <label for="wpa-pass">Passphrase</label>
+        <input id="wpa-pass" name="passphrase" type="password" required minlength="{{ pass_min }}" maxlength="{{ pass_max }}">
+        <label for="wpa-ssid">SSID</label>
+        <input id="wpa-ssid" name="ssid" value="KmsLab">
+        <label for="wpa-ap">MAC del AP</label>
+        <input id="wpa-ap" name="ap_mac" value="aa:bb:cc:00:00:01" pattern="[0-9a-fA-F]{2}(:[0-9a-fA-F]{2}){5}">
+        <label for="wpa-sta">MAC del STA</label>
+        <input id="wpa-sta" name="sta_mac" value="aa:bb:cc:00:00:02" pattern="[0-9a-fA-F]{2}(:[0-9a-fA-F]{2}){5}">
+        <button type="submit">Handshake WPA2</button>
+        <span class="htmx-indicator spinner" aria-hidden="true"></span>
+      </form>
+      <div id="wpa-res" class="result" aria-live="polite"></div>
+
+      <form hx-post="/wpa/handshake-fail" hx-target="#wpa-fail-res" hx-swap="innerHTML">
+        <label for="wpa-fail-pass">Passphrase equivocada (debe fallar)</label>
+        <input id="wpa-fail-pass" name="passphrase" type="password" required>
+        <button type="submit">Probar passphrase equivocada</button>
+        <span class="htmx-indicator spinner" aria-hidden="true"></span>
+      </form>
+      <div id="wpa-fail-res" class="result" aria-live="polite"></div>
+    </section>
+  </main>
+</body>
+</html>

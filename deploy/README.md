@@ -154,51 +154,49 @@ amd64/arm64: sin toolchain); etapa `runtime` copia solo el venv, crea el usuario
 de sistema `kmssuite`, define `KMSSUITE_CONFIG` y un `HEALTHCHECK` que abre un
 socket al puerto del servicio (sin `curl`).
 
-## Headless (por defecto) vs con visualización (MOD-4)
+## Headless (por defecto) vs con visualización (MOD-4b)
 
 - **Headless (MOD-3, este directorio):** servicios TCP en contenedores + CLI.
   Se opera con `kmssuite.kms.cli`, `kmssuite.prov.client`,
   `kmssuite.wpa.supplicant` desde el host o el contenedor cliente contra las IPs
   de la tailnet.
-- **Con visualización (MOD-4, implementado):** la GUI Tkinter (`python -m
-  kmssuite.gui`) corre **en el host** y consume la misma API interna que la CLI
-  (`kmssuite.core.service.AppServices`), conectándose a los puertos publicados
-  en `127.0.0.1` (o en la IP Tailscale de M1/M2 vía `KMS_HOST`/`PROV_HOST`/
-  `WPA_HOST`). No se necesita X11 ni una imagen `Dockerfile.gui`: la GUI nunca
-  corre dentro de los contenedores.
+- **Con visualización (MOD-4b, implementado):** la **GUI web** (`python -m
+  kmssuite.gui_web`, FastAPI + Jinja2 + HTMX) consume la misma API interna que la
+  CLI (`kmssuite.core.service.AppServices`). A diferencia de la GUI Tkinter de
+  MOD-4 (reemplazada a petición del usuario), esta **sí puede contenerizarse**:
+  no necesita X11, solo un puerto HTTP publicado. Corre en el host o en su propio
+  contenedor (`docker/docker-compose.gui.yml`) y se conecta a los puertos
+  publicados de M1/M2 (`KMS_HOST`/`PROV_HOST`/`WPA_HOST`).
 
-### Empaquetado de la GUI con PyInstaller (4.4)
-
-```bash
-pip install pyinstaller
-pyinstaller --onefile --windowed --name kmssuite-gui src/kmssuite/gui/app.py
-```
-
-- **Windows / macOS:** no requieren dependencias extra (Tkinter viene con el
-  Python oficial). El binario queda en `dist/kmssuite-gui(.exe)`.
-- **Linux:** requiere el soporte Tk del sistema: `sudo apt install python3-tk`
-  (Debian/Ubuntu) o el equivalente de tu distribución.
-- Ambas arquitecturas (x86_64/ARM64) funcionan: PyInstaller empaqueta el
-  intérprete y Tkinter; no hay código nativo propio que compilar.
-- **Licencia:** el repo es AGPL-3.0; al distribuir binarios PyInstaller debes
-  mantener esa licencia y ofrecer el código fuente (ver MOD-5).
-
-### Cómo usar la GUI con los contenedores (4.5)
-
-1. Levanta los servicios (M1 y/o M2) como en las secciones anteriores.
-2. Exporta en el shell del host la configuración de la GUI (misma precedencia
-   que la CLI: `defaults < TOML < env`):
+### Levantar la GUI web con Docker
 
 ```bash
-export KMS_HOST=127.0.0.1        # o la IP Tailscale de M1
 export KMS_TOKEN=...             # mismo token de M1
+export KMS_HOST=127.0.0.1        # o la IP Tailscale de M1
 export PROV_HOST=127.0.0.1       # o la IP Tailscale de M2
 export WPA_HOST=127.0.0.1        # o la IP Tailscale de M2
 export WPA_PASSPHRASE=...        # misma passphrase de M2
+docker compose -f deploy/docker/docker-compose.gui.yml up -d --wait
 ```
 
-3. Arranca la GUI en el host: `python -m kmssuite.gui`. Usa la pestaña
-   **Conexión** para probar el acceso al Mini-KMS antes de operar.
+La interfaz queda en `http://127.0.0.1:8080` (ajusta `GUI_BIND_HOST` para
+publicarla en otra IP). El contenedor usa el mismo `Dockerfile` genérico (rol
+`kmssuite.gui_web`), usuario no root, healthcheck por socket y la config de
+[`docker/docker-compose.gui.toml`](docker/docker-compose.gui.toml) montada de
+solo lectura. Secretos solo por `environment`.
+
+### Ejecutar la GUI web en el host (sin Docker)
+
+```bash
+pip install -e .
+python -m kmssuite.gui_web --host 127.0.0.1 --port 8000
+# abre http://127.0.0.1:8000
+```
+
+Empieza en la sección **Mini-KMS** con `put`/`get`/`rotate`/`list`, luego
+**Provisión** (`register`/`list`) y **WPA2** (handshake local y prueba de
+passphrase equivocada). Cada operación muestra el resultado o el error con su
+acción sugerida.
 
 ## Solución de problemas
 

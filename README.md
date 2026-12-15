@@ -84,24 +84,30 @@ Documentación completa (roles M1/M2/M3, puertos 9001/9002/9003/9102, volúmenes
 Tailscale, build multi-arquitectura y solución de problemas) en
 [deploy/README.md](deploy/README.md).
 
-## Interfaz gráfica (opcional, MOD-4)
+## Interfaz gráfica web (opcional, MOD-4b)
 
-MOD-4 añade una GUI **Tkinter** desacoplada de la lógica: consume la misma API
-interna que la CLI (`kmssuite.core.service.AppServices`), sin duplicar reglas de
-negocio. Corre en el host conectándose a los puertos publicados por los
-contenedores (no necesita X11 ni imagen propia):
+MOD-4b sustituye la GUI Tkinter de MOD-4 por una **GUI web** (FastAPI + Jinja2 +
+HTMX) desacoplada de la lógica: consume la misma API interna que la CLI
+(`kmssuite.core.service.AppServices`), sin duplicar reglas de negocio. A
+diferencia de Tkinter, **sí puede contenerizarse** (no necesita X11, solo un
+puerto HTTP):
 
 ```bash
-python -m kmssuite.gui          # pestañas: Conexión, Mini-KMS, Provisión, WPA2, Ajustes/Logs
+pip install -e .
+python -m kmssuite.gui_web --host 127.0.0.1 --port 8000   # abre http://127.0.0.1:8000
+# o con Docker (compose por rol, como los demás):
+docker compose -f deploy/docker/docker-compose.gui.yml up -d --wait
 ```
 
+- Secciones **Mini-KMS** (put/get/rotate/list), **Provisión** (register/list) y
+  **WPA2** (handshake local y prueba de passphrase equivocada).
 - Validación de entradas reutilizando `_ID_RE` y `CLIENT_ID_RE` del núcleo y la
   regla de passphrase 8–63 de `deploy/deploy.sh`.
-- Llamadas de red en hilo aparte (la UI nunca se bloquea) con barra de progreso.
-- Errores mapeados a diálogos con acción sugerida en español; i18n ES/EN.
-- Empaquetable con PyInstaller para Windows/macOS/Linux (en Linux requiere
-  `python3-tk`): ver [deploy/README.md](deploy/README.md#empaquetado-de-la-gui-con-pyinstaller-44).
-- Suite de pruebas de la GUI y la fachada en [tests/test_gui.py](tests/test_gui.py).
+- HTMX hace las interacciones sin JS personalizado; los errores se mapean a
+  fragmentos con acción sugerida en español.
+- Suite de pruebas de la GUI web y la fachada en [tests/test_gui_web.py](tests/test_gui_web.py).
+- Detalles de despliegue (compose, config, secretos) en
+  [deploy/README.md](deploy/README.md#headless-por-defecto-vs-con-visualización-mod-4b).
 
 ## Despliegue opcional en tres máquinas
 

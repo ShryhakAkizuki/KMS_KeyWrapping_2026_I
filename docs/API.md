@@ -73,7 +73,7 @@ bench/report.py: load_rows(dir)->list[dict] ; analyze(rows,include_legacy=False)
                  render_markdown(rows,result,include_legacy)->str ; main()
 ```
 
-## Capa de aplicación y GUI (MOD-4)
+## Capa de aplicación y GUI web (MOD-4 / MOD-4b)
 
 ```text
 core/service.py: InputError ; AppServices(kms_settings=None,prov_settings=None,wpa_settings=None,client_settings=None)
@@ -86,12 +86,16 @@ core/service.py: InputError ; AppServices(kms_settings=None,prov_settings=None,w
                  validate_obj_id(id) ; validate_client_id(id) ; validate_passphrase(frase) ; validate_mac(mac)
                  WpaLocalResult(kck,kek,tk,gtk)
                  # No lee os.environ: recibe Settings explícitos o load_settings(). CLI, GUI y servicios la consumen igual.
-gui/app.py: App(services=None)  # tk.Tk + ttk.Notebook; pestañas Conexión/Mini-KMS/Provisión/WPA2/Ajustes-Logs
-            main()->int ; run()->int  # bucle de Tk; python -m kmssuite.gui
-            # Llamadas de red/disco en hilo aparte; respuesta vía root.after; errores mapeados a diálogos ES.
-gui/i18n.py: set_idioma(codigo) ; idioma_actual()->str ; idiomas_disponibles()->tuple ; t(clave,**fmt)->str
-            # ES por defecto; estructura para EN.
-gui/__main__.py: main()->int  # punto de entrada de la GUI (4 si tkinter no está disponible)
+gui_web/app.py: create_app(services=None)->FastAPI  # factory con la fachada inyectada
+                main(host="127.0.0.1",port=8000)->None  # arranca Uvicorn
+                # Rutas: GET / (panel), POST /kms/{put,get,rotate,list}, POST /prov/{register,list},
+                #        POST /wpa/handshake, POST /wpa/handshake-fail, GET /health
+                # Errores mapeados a fragmentos HTML con acción sugerida (es). Sin reglas de negocio propias.
+gui_web/__main__.py: main()->int  # python -m kmssuite.gui_web [--host H --port P]
 kms/cli.py: main(argv=None)->int  # sin cambios de firma; usa AppServices (4.3)
 prov/registry_cli.py: main(argv=None)->int  # sin cambios de firma; usa AppServices (4.3)
 ```
+
+> **MOD-4b:** la GUI Tkinter de MOD-4 (`kmssuite.gui`) fue **reemplazada** por la
+> GUI web `kmssuite.gui_web` (FastAPI + Jinja2 + HTMX) a petición del usuario.
+> Ambas consumen la misma `AppServices`; no hay lógica de negocio duplicada.

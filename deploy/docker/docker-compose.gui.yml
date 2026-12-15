@@ -1,0 +1,49 @@
+# GUI web (MOD-4b) — FastAPI + Uvicorn + HTMX.
+#
+# Corre en el host (o en su propio contenedor) y se conecta a los servicios
+# publicados por M1/M2. A diferencia de la GUI Tkinter de MOD-4, esta SÍ se
+# puede contenerizar: no necesita X11, solo un puerto HTTP publicado.
+#
+# Uso:
+#   export KMS_TOKEN=...
+#   export KMS_HOST=IP_TAILSCALE_DE_M1        # o 127.0.0.1 si M1 es local
+#   export PROV_HOST=IP_TAILSCALE_DE_M2
+#   export WPA_HOST=IP_TAILSCALE_DE_M2
+#   export WPA_PASSPHRASE=...
+#   docker compose -f deploy/docker/docker-compose.gui.yml up -d --wait
+#
+# La interfaz queda en http://127.0.0.1:8080 (ajusta el puerto publicado abajo).
+name: kmssuite-gui
+
+services:
+  gui:
+    image: kmssuite:0.1.0
+    build:
+      context: ../..
+      dockerfile: Dockerfile
+    container_name: kmssuite-gui
+    # El rol web se elige con command (ENTRYPOINT python -m), igual que los demás roles.
+    command: ["kmssuite.gui_web", "--host", "0.0.0.0", "--port", "8000"]
+    environment:
+      KMS_TOKEN: ${KMS_TOKEN:?exporta KMS_TOKEN antes de usar la GUI}
+      KMS_HOST: ${KMS_HOST:-host.docker.internal}
+      KMS_PORT: ${KMS_PORT:-9001}
+      PROV_HOST: ${PROV_HOST:-host.docker.internal}
+      PROV_PORT: ${PROV_PORT:-9002}
+      WPA_HOST: ${WPA_HOST:-host.docker.internal}
+      WPA_PORT: ${WPA_PORT:-9003}
+      WPA_PASSPHRASE: ${WPA_PASSPHRASE:-}
+      WPA_SSID: ${WPA_SSID:-KmsLab}
+      # La GUI escucha en 0.0.0.0:8000 dentro del contenedor; se publica en 8080 del host.
+      KMSSUITE_HEALTH_PORT: "8000"
+    ports:
+      - "${GUI_BIND_HOST:-127.0.0.1}:8080:8000"
+    volumes:
+      - ./docker-compose.gui.toml:/etc/kmssuite/kmssuite.toml:ro
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "kmssuite-healthcheck"]
+      interval: 10s
+      timeout: 3s
+      start_period: 5s
+      retries: 3

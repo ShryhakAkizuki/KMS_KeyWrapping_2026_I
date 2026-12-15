@@ -11,13 +11,24 @@ dependencies = [
   # 1.1: parser TOML condicional. Python 3.11+ trae tomllib en stdlib;
   # en 3.10 se usa tomli para NO subir el mínimo declarado a 3.11.
   "tomli>=2; python_version < '3.11'",
+  # MOD-4b: GUI web (FastAPI + Uvicorn + Jinja2). Desviación de AGENTS.md
+  # anotada en PROGRESS.md (Notas): se aceptan para la GUI web con HTMX.
+  "fastapi>=0.110",
+  "uvicorn>=0.29",
+  "jinja2>=3.1",
+  "python-multipart>=0.0.9",
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8"]
+dev = ["pytest>=8", "httpx>=0.27"]
+gui = ["pyinstaller>=6"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+# MOD-4b: las plantillas Jinja2 de la GUI web viajan dentro del paquete instalado.
+[tool.setuptools.package-data]
+"kmssuite.gui_web" = ["templates/*.html"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
