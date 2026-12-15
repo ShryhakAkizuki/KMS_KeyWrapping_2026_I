@@ -1,0 +1,1 @@
+"""Capa de aplicación (MOD-4): fachada compartida por CLI, GUI y futuros clientes."""

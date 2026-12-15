@@ -160,10 +160,45 @@ socket al puerto del servicio (sin `curl`).
   Se opera con `kmssuite.kms.cli`, `kmssuite.prov.client`,
   `kmssuite.wpa.supplicant` desde el host o el contenedor cliente contra las IPs
   de la tailnet.
-- **Con visualización (MOD-4, pendiente):** la GUI Tkinter correrá **en el host**
-  y consumirá la misma API interna que la CLI, conectándose a `KMS_HOST`/
-  `PROV_HOST`/`WPA_HOST`. No se necesita X11 ni una imagen `Dockerfile.gui`.
-  Esta sección se completará en MOD-4.
+- **Con visualización (MOD-4, implementado):** la GUI Tkinter (`python -m
+  kmssuite.gui`) corre **en el host** y consume la misma API interna que la CLI
+  (`kmssuite.core.service.AppServices`), conectándose a los puertos publicados
+  en `127.0.0.1` (o en la IP Tailscale de M1/M2 vía `KMS_HOST`/`PROV_HOST`/
+  `WPA_HOST`). No se necesita X11 ni una imagen `Dockerfile.gui`: la GUI nunca
+  corre dentro de los contenedores.
+
+### Empaquetado de la GUI con PyInstaller (4.4)
+
+```bash
+pip install pyinstaller
+pyinstaller --onefile --windowed --name kmssuite-gui src/kmssuite/gui/app.py
+```
+
+- **Windows / macOS:** no requieren dependencias extra (Tkinter viene con el
+  Python oficial). El binario queda en `dist/kmssuite-gui(.exe)`.
+- **Linux:** requiere el soporte Tk del sistema: `sudo apt install python3-tk`
+  (Debian/Ubuntu) o el equivalente de tu distribución.
+- Ambas arquitecturas (x86_64/ARM64) funcionan: PyInstaller empaqueta el
+  intérprete y Tkinter; no hay código nativo propio que compilar.
+- **Licencia:** el repo es AGPL-3.0; al distribuir binarios PyInstaller debes
+  mantener esa licencia y ofrecer el código fuente (ver MOD-5).
+
+### Cómo usar la GUI con los contenedores (4.5)
+
+1. Levanta los servicios (M1 y/o M2) como en las secciones anteriores.
+2. Exporta en el shell del host la configuración de la GUI (misma precedencia
+   que la CLI: `defaults < TOML < env`):
+
+```bash
+export KMS_HOST=127.0.0.1        # o la IP Tailscale de M1
+export KMS_TOKEN=...             # mismo token de M1
+export PROV_HOST=127.0.0.1       # o la IP Tailscale de M2
+export WPA_HOST=127.0.0.1        # o la IP Tailscale de M2
+export WPA_PASSPHRASE=...        # misma passphrase de M2
+```
+
+3. Arranca la GUI en el host: `python -m kmssuite.gui`. Usa la pestaña
+   **Conexión** para probar el acceso al Mini-KMS antes de operar.
 
 ## Solución de problemas
 

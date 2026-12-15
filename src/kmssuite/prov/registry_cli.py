@@ -6,6 +6,7 @@ import os
 import sys
 
 from kmssuite.common.settings import ConfigError, load_settings
+from kmssuite.core.service import AppServices
 from kmssuite.prov.registry import Registry, storage_from_settings
 
 

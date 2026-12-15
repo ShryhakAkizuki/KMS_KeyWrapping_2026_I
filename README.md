@@ -84,6 +84,25 @@ Documentación completa (roles M1/M2/M3, puertos 9001/9002/9003/9102, volúmenes
 Tailscale, build multi-arquitectura y solución de problemas) en
 [deploy/README.md](deploy/README.md).
 
+## Interfaz gráfica (opcional, MOD-4)
+
+MOD-4 añade una GUI **Tkinter** desacoplada de la lógica: consume la misma API
+interna que la CLI (`kmssuite.core.service.AppServices`), sin duplicar reglas de
+negocio. Corre en el host conectándose a los puertos publicados por los
+contenedores (no necesita X11 ni imagen propia):
+
+```bash
+python -m kmssuite.gui          # pestañas: Conexión, Mini-KMS, Provisión, WPA2, Ajustes/Logs
+```
+
+- Validación de entradas reutilizando `_ID_RE` y `CLIENT_ID_RE` del núcleo y la
+  regla de passphrase 8–63 de `deploy/deploy.sh`.
+- Llamadas de red en hilo aparte (la UI nunca se bloquea) con barra de progreso.
+- Errores mapeados a diálogos con acción sugerida en español; i18n ES/EN.
+- Empaquetable con PyInstaller para Windows/macOS/Linux (en Linux requiere
+  `python3-tk`): ver [deploy/README.md](deploy/README.md#empaquetado-de-la-gui-con-pyinstaller-44).
+- Suite de pruebas de la GUI y la fachada en [tests/test_gui.py](tests/test_gui.py).
+
 ## Despliegue opcional en tres máquinas
 
 - **M1 (`kms`)**: Mini-KMS, TCP 9001.

@@ -72,3 +72,26 @@ bench/report.py: load_rows(dir)->list[dict] ; analyze(rows,include_legacy=False)
                  ->{recommended,wins,totals,p50}
                  render_markdown(rows,result,include_legacy)->str ; main()
 ```
+
+## Capa de aplicación y GUI (MOD-4)
+
+```text
+core/service.py: InputError ; AppServices(kms_settings=None,prov_settings=None,wpa_settings=None,client_settings=None)
+                 kms()->KmsClient|MiniKms  # KmsClient si la config define host; si no, MiniKms local
+                 put(id,data,overwrite=False)->str ; get(id)->bytes ; rotate()->int
+                 list_objects()->list[dict] ; status()->dict
+                 registry()->Registry ; register_client(id)->bytes ; list_clients()->list[str]
+                 wpa_handshake_local(passphrase=None,ssid=None,ap_mac=None,sta_mac=None,prf_name=None)->WpaLocalResult
+                 wpa_handshake_local_fail(passphrase,ssid=None)->None  # el AP debe rechazar
+                 validate_obj_id(id) ; validate_client_id(id) ; validate_passphrase(frase) ; validate_mac(mac)
+                 WpaLocalResult(kck,kek,tk,gtk)
+                 # No lee os.environ: recibe Settings explícitos o load_settings(). CLI, GUI y servicios la consumen igual.
+gui/app.py: App(services=None)  # tk.Tk + ttk.Notebook; pestañas Conexión/Mini-KMS/Provisión/WPA2/Ajustes-Logs
+            main()->int ; run()->int  # bucle de Tk; python -m kmssuite.gui
+            # Llamadas de red/disco en hilo aparte; respuesta vía root.after; errores mapeados a diálogos ES.
+gui/i18n.py: set_idioma(codigo) ; idioma_actual()->str ; idiomas_disponibles()->tuple ; t(clave,**fmt)->str
+            # ES por defecto; estructura para EN.
+gui/__main__.py: main()->int  # punto de entrada de la GUI (4 si tkinter no está disponible)
+kms/cli.py: main(argv=None)->int  # sin cambios de firma; usa AppServices (4.3)
+prov/registry_cli.py: main(argv=None)->int  # sin cambios de firma; usa AppServices (4.3)
+```
